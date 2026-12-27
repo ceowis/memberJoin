@@ -1,22 +1,21 @@
 server:
-  port: 8081
+  port: ${SERVER_PORT:8081}
 
-# database 연동 설정
+# database 연동 설정 (민감 정보는 환경변수로 주입)
 spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-#    각자 PC에 만들어놓은 Database이름을 써야 합니다.
-    url: jdbc:mysql://localhost:3306/db_codingrecipe?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
-#    mysql에 생성한 사용자 계정 정보를 써야 합니다.
-    username: user_codingrecipe
-    password: 1234
+    url: ${DB_URL:jdbc:mysql://localhost:3306/db_codingrecipe?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:user_codingrecipe}
+    password: ${DB_PASSWORD:}
   thymeleaf:
-    cache: false
+    cache: ${THYMELEAF_CACHE:false}
 
   # spring data jpa 설정
   jpa:
     database-platform: org.hibernate.dialect.MySQL5InnoDBDialect
     open-in-view: false
-    show-sql: true
+    show-sql: ${JPA_SHOW_SQL:false}
     hibernate:
-      ddl-auto: update
+      # 운영 환경에서는 반드시 JPA_DDL_AUTO=validate 또는 none 주입
+      ddl-auto: ${JPA_DDL_AUTO:update}

@@ -1,24 +1,23 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>detail</title>
+    <title>회원 상세</title>
 </head>
 <body>
+<h2>회원 상세 정보</h2>
 <table>
-  <tr>
-    <th>id</th>
-    <th>email</th>
-    <th>password</th>
-    <th>name</th>
-  </tr>
-  <tr>
-    <td th:text="${member.id}"></td>
-    <td th:text="${member.memberEmail}"></td>
-    <td th:text="${member.memberPassword}"></td>
-    <td th:text="${member.memberName}"></td>
-  </tr>
+    <tr>
+        <th>id</th>
+        <th>email</th>
+        <th>name</th>
+    </tr>
+    <tr>
+        <td th:text="${member.id}"></td>
+        <td th:text="${member.memberEmail}"></td>
+        <td th:text="${member.memberName}"></td>
+    </tr>
 </table>
+<a th:href="@{/member/main}">메인으로</a>
 </body>
 </html>

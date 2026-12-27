@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>main</title>
+    <title>메인</title>
 </head>
 <body>
-    session 값 확인: <p th:text="${session.loginEmail}"></p>
-    <a href="/member/update">내 정보 수정하기</a>
-    <a href="/member/logout">로그아웃</a>
+    로그인 계정: <p th:text="${loginEmail != null ? loginEmail : session.loginEmail}"></p>
+    <a th:href="@{/member/update}">내 정보 수정하기</a>
+    <a th:href="@{/member/}">회원 목록</a>
+    <form th:action="@{/member/logout}" method="post" style="display: inline;">
+        <button type="submit">로그아웃</button>
+    </form>
 </body>
 </html>

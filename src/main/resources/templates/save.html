@@ -1,64 +1,89 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>save</title>
-    <!-- jquery cdn -->
-    <script
-            src="https://code.jquery.com/jquery-3.6.3.min.js"
-            integrity="sha256-pvPw+upLPUjgMXY0G+8O0xUf+/Im1MZjXxxgOcBQBXU="
-            crossorigin="anonymous"></script>
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>회원가입</title>
 </head>
 <body>
-<!-- action속성: form에 작성한 데이터를 어디로 보낼지 지정 -->
-<form action="/member/save" method="post">
-    <!-- name속성: 서버로 전송할 때 변수이름의 역할 -->
-    이메일: <input type="text" name="memberEmail" id="memberEmail" onblur="emailCheck()"> <br>
+<h2>회원가입</h2>
+<p th:if="${errorMessage}" th:text="${errorMessage}" style="color: red;"></p>
+<form th:action="@{/member/save}" th:object="${memberDTO}" method="post" onsubmit="return validateBeforeSubmit()">
+    이메일: <input type="email" th:field="*{memberEmail}" id="memberEmail" oninput="resetEmailCheck()" onblur="emailCheck()" required> <br>
     <p id="check-result"></p>
-    비밀번호: <input type="password" name="memberPassword"> <br>
-    이름: <input type="text" name="memberName"> <br>
+    <p th:if="${#fields.hasErrors('memberEmail')}" th:errors="*{memberEmail}" style="color: red;"></p>
+
+    비밀번호: <input type="password" name="memberPassword" minlength="8" maxlength="64" required> <br>
+    <p th:if="${#fields.hasErrors('memberPassword')}" th:errors="*{memberPassword}" style="color: red;"></p>
+
+    이름: <input type="text" th:field="*{memberName}" maxlength="50" required> <br>
+    <p th:if="${#fields.hasErrors('memberName')}" th:errors="*{memberName}" style="color: red;"></p>
+
     <input type="submit" value="회원가입">
-
 </form>
-</body>
-<script th:inline="javascript">
-    const emailCheck = () => {
-        const email = document.getElementById("memberEmail").value;
+
+<script>
+    let isEmailDuplicated = false;
+
+    const resetEmailCheck = () => {
+        isEmailDuplicated = false;
         const checkResult = document.getElementById("check-result");
-        console.log("입력값: ", email);
-        $.ajax({
-            // 요청방식: post, url: "email-check", 데이터: 이메일
-            type: "post",
-            url: "/member/email-check",
-            data: {
-                "memberEmail": email
-            },
-            success: function(res) {
-                console.log("요청성공", res);
-                if (res == "ok") {
-                    console.log("사용가능한 이메일");
-                    checkResult.style.color = "green";
-                    checkResult.innerHTML = "사용가능한 이메일";
-                } else {
-                    console.log("이미 사용중인 이메일");
-                    checkResult.style.color = "red";
-                    checkResult.innerHTML = "이미 사용중인 이메일";
-                }
-            },
-            error: function(err) {
-                console.log("에러발생", err);
+        checkResult.textContent = "";
+    };
+
+    const emailCheck = async () => {
+        const email = document.getElementById("memberEmail").value.trim();
+        const checkResult = document.getElementById("check-result");
+        if (!email) {
+            isEmailDuplicated = false;
+            checkResult.textContent = "";
+            return;
+        }
+
+        const csrfTokenMeta = document.querySelector('meta[name="_csrf"]');
+        const csrfHeaderMeta = document.querySelector('meta[name="_csrf_header"]');
+        const headers = { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" };
+        if (csrfTokenMeta && csrfHeaderMeta) {
+            headers[csrfHeaderMeta.content] = csrfTokenMeta.content;
+        }
+
+        try {
+            const response = await fetch("/member/email-check", {
+                method: "POST",
+                headers: headers,
+                body: new URLSearchParams({ memberEmail: email })
+            });
+            if (!response.ok) {
+                checkResult.style.color = "red";
+                checkResult.textContent = "이메일 확인 중 오류가 발생했습니다.";
+                return;
             }
-        });
-    }
+            const res = await response.text();
+            if (res === "ok") {
+                isEmailDuplicated = false;
+                checkResult.style.color = "green";
+                checkResult.textContent = "사용 가능한 이메일입니다.";
+            } else {
+                isEmailDuplicated = true;
+                checkResult.style.color = "red";
+                checkResult.textContent = "이미 사용 중인 이메일입니다.";
+            }
+        } catch (err) {
+            checkResult.style.color = "red";
+            checkResult.textContent = "이메일 확인 요청에 실패했습니다.";
+        }
+    };
+
+    const validateBeforeSubmit = () => {
+        if (isEmailDuplicated) {
+            const checkResult = document.getElementById("check-result");
+            checkResult.style.color = "red";
+            checkResult.textContent = "이미 사용 중인 이메일은 가입할 수 없습니다.";
+            return false;
+        }
+        return true;
+    };
 </script>
+</body>
 </html>
-
-
-
-
-
-
-
-
-
-

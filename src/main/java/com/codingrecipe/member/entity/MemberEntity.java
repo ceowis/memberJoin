@@ -24,21 +24,18 @@ public class MemberEntity {
     @Column
     private String memberName;
 
-    public static MemberEntity toMemberEntity(MemberDTO memberDTO) {
+    public static MemberEntity toMemberEntity(MemberDTO memberDTO, String encodedPassword) {
         MemberEntity memberEntity = new MemberEntity();
-        memberEntity.setMemberEmail(memberDTO.getMemberEmail());
-        memberEntity.setMemberPassword(memberDTO.getMemberPassword());
-        memberEntity.setMemberName(memberDTO.getMemberName());
+        memberEntity.setMemberEmail(memberDTO.getMemberEmail().trim());
+        memberEntity.setMemberPassword(encodedPassword);
+        memberEntity.setMemberName(memberDTO.getMemberName().trim());
         return memberEntity;
     }
 
-    public static MemberEntity toUpdateMemberEntity(MemberDTO memberDTO) {
-        MemberEntity memberEntity = new MemberEntity();
-        memberEntity.setId(memberDTO.getId());
-        memberEntity.setMemberEmail(memberDTO.getMemberEmail());
-        memberEntity.setMemberPassword(memberDTO.getMemberPassword());
-        memberEntity.setMemberName(memberDTO.getMemberName());
-        return memberEntity;
+    public void updateProfile(String memberName, String encodedPassword) {
+        this.memberName = memberName;
+        if (encodedPassword != null) {
+            this.memberPassword = encodedPassword;
+        }
     }
-
 }

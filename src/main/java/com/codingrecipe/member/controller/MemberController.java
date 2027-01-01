@@ -1,33 +1,58 @@
 package com.codingrecipe.member.controller;
 
 import com.codingrecipe.member.dto.MemberDTO;
+import com.codingrecipe.member.exception.DuplicateEmailException;
 import com.codingrecipe.member.service.MemberService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
+import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
+import java.security.Principal;
 import java.util.List;
 
+@Slf4j
 @Controller
 @RequiredArgsConstructor
 public class MemberController {
-    // 생성자 주입
+
     private final MemberService memberService;
 
-    // 회원가입 페이지 출력 요청
     @GetMapping("/member/save")
-    public String saveForm() {
+    public String saveForm(Model model) {
+        model.addAttribute("memberDTO", new MemberDTO());
         return "save";
     }
 
     @PostMapping("/member/save")
-    public String save(@ModelAttribute MemberDTO memberDTO) {
-        System.out.println("MemberController.save");
-        System.out.println("memberDTO = " + memberDTO);
-        memberService.save(memberDTO);
-        return "login";
+    public String save(@Validated(MemberDTO.Save.class) @ModelAttribute("memberDTO") MemberDTO memberDTO,
+                       BindingResult bindingResult,
+                       Model model) {
+        if (bindingResult.hasErrors()) {
+            memberDTO.setMemberPassword(null);
+            return "save";
+        }
+        try {
+            memberService.save(memberDTO);
+            log.info("신규 회원 가입 완료");
+            return "redirect:/member/login?registered";
+        } catch (DuplicateEmailException | DataIntegrityViolationException ex) {
+            memberDTO.setMemberPassword(null);
+            model.addAttribute("errorMessage", "이미 사용 중인 이메일입니다.");
+            return "save";
+        }
     }
 
     @GetMapping("/member/login")
@@ -35,79 +60,68 @@ public class MemberController {
         return "login";
     }
 
-    @PostMapping("/member/login")
-    public String login(@ModelAttribute MemberDTO memberDTO, HttpSession session) {
-        MemberDTO loginResult = memberService.login(memberDTO);
-        if (loginResult != null) {
-            // login 성공
-            session.setAttribute("loginEmail", loginResult.getMemberEmail());
-            return "main";
-        } else {
-            // login 실패
-            return "login";
-        }
+    @GetMapping("/member/main")
+    public String mainPage(Principal principal, Model model) {
+        model.addAttribute("loginEmail", principal.getName());
+        return "main";
     }
 
     @GetMapping("/member/")
-    public String findAll(Model model) {
+    public String findAll(Principal principal, Model model) {
         List<MemberDTO> memberDTOList = memberService.findAll();
-        // 어떠한 html로 가져갈 데이터가 있다면 model사용
         model.addAttribute("memberList", memberDTOList);
+        model.addAttribute("loginEmail", principal.getName());
         return "list";
     }
 
-    @GetMapping("/member/{id}")
-    public String findById(@PathVariable Long id, Model model) {
-        MemberDTO memberDTO = memberService.findById(id);
+    @GetMapping("/member/{id:\\d+}")
+    public String findById(@PathVariable Long id, Principal principal, Model model) {
+        MemberDTO memberDTO = memberService.findById(id, principal.getName());
         model.addAttribute("member", memberDTO);
         return "detail";
     }
 
     @GetMapping("/member/update")
-    public String updateForm(HttpSession session, Model model) {
-        String myEmail = (String) session.getAttribute("loginEmail");
-        MemberDTO memberDTO = memberService.updateForm(myEmail);
+    public String updateForm(Principal principal, Model model) {
+        MemberDTO memberDTO = memberService.updateForm(principal.getName());
         model.addAttribute("updateMember", memberDTO);
         return "update";
     }
 
     @PostMapping("/member/update")
-    public String update(@ModelAttribute MemberDTO memberDTO) {
-        memberService.update(memberDTO);
-        return "redirect:/member/" + memberDTO.getId();
+    public String update(@Validated(MemberDTO.Update.class) @ModelAttribute("updateMember") MemberDTO memberDTO,
+                         BindingResult bindingResult,
+                         Principal principal) {
+        String rawPassword = memberDTO.getMemberPassword();
+        if (rawPassword != null && !rawPassword.isEmpty()) {
+            if (rawPassword.isBlank()) {
+                bindingResult.rejectValue("memberPassword", "blank", "비밀번호는 공백만으로 구성할 수 없습니다.");
+            } else if (rawPassword.length() < MemberDTO.MIN_PASSWORD_LENGTH || rawPassword.length() > MemberDTO.MAX_PASSWORD_LENGTH) {
+                bindingResult.rejectValue("memberPassword", "size", "비밀번호는 8자 이상 64자 이하여야 합니다.");
+            }
+        }
+        if (bindingResult.hasErrors()) {
+            memberDTO.setMemberEmail(principal.getName());
+            memberDTO.setMemberPassword(null);
+            return "update";
+        }
+        Long updatedId = memberService.update(memberDTO, principal.getName());
+        return "redirect:/member/" + updatedId;
     }
 
-    @GetMapping("/member/delete/{id}")
-    public String deleteById(@PathVariable Long id) {
-        memberService.deleteById(id);
-        return "redirect:/member/";
-    }
-
-    @GetMapping("/member/logout")
-    public String logout(HttpSession session) {
-        session.invalidate();
-        return "index";
+    @PostMapping("/member/delete/{id:\\d+}")
+    public String deleteById(@PathVariable Long id, Principal principal, HttpServletRequest request) {
+        memberService.deleteById(id, principal.getName());
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        return "redirect:/";
     }
 
     @PostMapping("/member/email-check")
     public @ResponseBody String emailCheck(@RequestParam("memberEmail") String memberEmail) {
-        System.out.println("memberEmail = " + memberEmail);
-        String checkResult = memberService.emailCheck(memberEmail);
-        return checkResult;
-//        if (checkResult != null) {
-//            return "ok";
-//        } else {
-//            return "no";
-//        }
+        return memberService.emailCheck(memberEmail);
     }
-
 }
-
-
-
-
-
-
-
-
-

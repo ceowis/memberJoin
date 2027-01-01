@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>오류 안내</title>
+</head>
+<body>
+<h2>요청을 처리할 수 없습니다.</h2>
+<p th:if="${status != null}" th:text="'상태 코드: ' + ${status}"></p>
+<p th:text="${errorMessage != null ? errorMessage : '일시적인 오류가 발생했습니다.'}"></p>
+<a th:href="@{/}">홈으로 돌아가기</a>
+</body>
+</html>
